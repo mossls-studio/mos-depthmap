@@ -1,0 +1,82 @@
+{
+  "category": {
+    "zh": "MOS 视效",
+    "en": "MOS VFX"
+  },
+  "name": {
+    "zh": "mos_深度图",
+    "en": "mos_depthmap"
+  },
+  "description": {
+    "zh": "独立 AI 单目深度图生成插件：优先使用内置 Depth Anything V2 Small (Apache-2.0) 并自带 LRU 帧缓存与两阶段时序去闪烁（全局均值/方差稳像 + 运动自适应双边融合 + 切镜保护），支持引导滤波边缘细化、黑白裁剪、伽马、反转及 Turbo 伪彩色输出。",
+    "en": "Standalone AI monocular depth map generator preferring Depth Anything V2 Small (Apache-2.0), featuring an LRU frame cache, two-stage temporal deflickering (global affine stabilization + motion-adaptive bilateral fusion + scene-cut guard), guided edge refinement, clip/gamma grading, invert, and Turbo false-color output."
+  },
+  "groups": {
+    "深度引擎": { "zh": "深度引擎", "en": "Depth Engine" },
+    "时序去闪烁": { "zh": "时序去闪烁", "en": "Temporal Deflicker" },
+    "优化与调校": { "zh": "优化与调校", "en": "Refinement & Grading" },
+    "输出": { "zh": "输出", "en": "Output" }
+  },
+  "params": {
+    "backend": {
+      "name": { "zh": "深度后端", "en": "Depth Backend" },
+      "options": {
+        "zh": ["自动（优先 AI ONNX）", "内置快速（无 AI）"],
+        "en": ["Auto (Prefer AI ONNX)", "Built-in Fast (No AI)"]
+      }
+    },
+    "model_path": {
+      "name": { "zh": "ONNX 模型路径 (留空自动用内置)", "en": "ONNX Model Path (empty = built-in)" }
+    },
+    "deflicker_enable": {
+      "name": { "zh": "启用去闪烁", "en": "Enable Deflicker" }
+    },
+    "deflicker_mode": {
+      "name": { "zh": "去闪烁模式", "en": "Deflicker Mode" },
+      "options": {
+        "zh": ["仅全局稳像", "全局 + 运动自适应"],
+        "en": ["Global Affine Only", "Global + Motion Adaptive"]
+      }
+    },
+    "temporal_window": {
+      "name": { "zh": "时间窗口 (帧)", "en": "Temporal Window (frames)" }
+    },
+    "deflicker_strength": {
+      "name": { "zh": "去闪烁强度 %", "en": "Deflicker Strength %" }
+    },
+    "motion_threshold": {
+      "name": { "zh": "运动保护阈值", "en": "Motion Threshold" }
+    },
+    "edge_refine": {
+      "name": { "zh": "边缘细化 %", "en": "Edge Refine %" }
+    },
+    "depth_smooth": {
+      "name": { "zh": "空间平滑 px", "en": "Spatial Smooth px" }
+    },
+    "far_clip": {
+      "name": { "zh": "远端黑场裁剪", "en": "Far Clip (Black)" }
+    },
+    "near_clip": {
+      "name": { "zh": "近端白场裁剪", "en": "Near Clip (White)" }
+    },
+    "gamma": {
+      "name": { "zh": "深度伽马", "en": "Depth Gamma" }
+    },
+    "invert": {
+      "name": { "zh": "反转深度", "en": "Invert Depth" }
+    },
+    "output_mode": {
+      "name": { "zh": "输出模式", "en": "Output Mode" },
+      "options": {
+        "zh": ["灰度深度", "伪彩色 (Turbo)", "去闪烁差异预览"],
+        "en": ["Grayscale Depth", "False Color (Turbo)", "Deflicker Diff Preview"]
+      }
+    },
+    "preserve_alpha": {
+      "name": { "zh": "保留 Alpha", "en": "Preserve Alpha" }
+    },
+    "mix": {
+      "name": { "zh": "混合 %", "en": "Mix %" }
+    }
+  }
+}
