@@ -7,7 +7,7 @@ use crate::engine::{DeflickerMode, DepthBackend, OutputMode, Params};
 use serde_json::{json, Value};
 
 pub const EFFECT_ID: &str = "mos.depthmap";
-pub const HELPER_VERSION: &str = "1.0.0";
+pub const HELPER_VERSION: &str = "1.1.0";
 
 // Flat parameter indices (must match `manifest()` declaration order).
 // Note: `model_path` is type `text`, so it occupies 0 flat slots and lives at `texts[0]`.
@@ -39,14 +39,14 @@ pub fn manifest() -> Value {
         "category": "MOS 视效",
         "version": HELPER_VERSION,
         "author": "MOSSLS",
-        "description": "独立 AI 单目深度图生成插件：优先使用内置 Depth Anything V2 Small (Apache-2.0) 并自带 LRU 帧缓存与两阶段时序去闪烁（全局均值/方差稳像 + 运动自适应双边融合 + 切镜保护），支持引导滤波边缘细化、黑白裁剪、伽马、反转及 Turbo 伪彩色输出。",
+        "description": "独立 AI 单目深度图生成插件：支持 Depth Anything V2 Small（平衡/较快）与 Base（增强/更精细）双模型 (Apache-2.0)，自带 LRU 帧缓存与两阶段时序去闪烁（全局均值/方差稳像 + 运动自适应双边融合 + 切镜保护），支持引导滤波边缘细化、黑白裁剪、伽马、反转及 Turbo 伪彩色输出。",
         "params": [
             {
                 "id": "backend",
                 "name": "深度后端",
                 "group": "深度引擎",
                 "type": "popup",
-                "options": ["自动（优先 AI ONNX）", "内置快速（无 AI）"],
+                "options": ["AI 平衡（Small · 较快）", "AI 增强（Base · 更精细）", "内置快速（无 AI）"],
                 "default": 0
             },
             {
@@ -318,7 +318,7 @@ mod tests {
     #[test]
     fn parse_params_reads_model_path_and_normalizes_percent() {
         let flat = [
-            1.0,  // backend: BuiltinFast
+            2.0,  // backend: BuiltinFast
             1.0,  // deflicker_enable
             0.0,  // deflicker_mode: GlobalOnly
             3.0,  // temporal_window
@@ -337,6 +337,10 @@ mod tests {
         let texts = vec!["custom/model.onnx".to_owned()];
         let p = parse_params(&flat, &texts, [0.0, 0.0], [100.0, 100.0], 1.0);
         assert_eq!(p.backend, DepthBackend::BuiltinFast);
+        let mut flat_base = flat;
+        flat_base[0] = 1.0;
+        let p_base = parse_params(&flat_base, &texts, [0.0, 0.0], [100.0, 100.0], 1.0);
+        assert_eq!(p_base.backend, DepthBackend::AiBase);
         assert_eq!(p.model_path, "custom/model.onnx");
         assert!(p.deflicker_enable);
         assert_eq!(p.deflicker_mode, DeflickerMode::GlobalOnly);

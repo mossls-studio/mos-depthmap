@@ -32,8 +32,10 @@ pub trait DepthEstimator: Sync {
 /// Built-in zero-dependency multi-cue monocular depth estimator with 16-entry LRU cache.
 pub struct BuiltinAutoDepthEstimator;
 
-/// Local Depth Anything V2 Small ONNX backend via resident `mos_depth_worker.py`.
-pub struct OnnxDepthEstimator;
+/// Local Depth Anything V2 ONNX backend via resident `mos_depth_worker.py`.
+pub struct OnnxDepthEstimator {
+    pub variant: crate::onnx_depth::ModelVariant,
+}
 
 struct BuiltinCacheEntry {
     hash: u64,
@@ -88,15 +90,18 @@ fn builtin_cache() -> &'static Mutex<BuiltinLru> {
 
 impl DepthEstimator for OnnxDepthEstimator {
     fn name(&self) -> &'static str {
-        "depth-anything-v2-small-onnx"
+        match self.variant {
+            crate::onnx_depth::ModelVariant::Small => "depth-anything-v2-small-onnx",
+            crate::onnx_depth::ModelVariant::Base => "depth-anything-v2-base-onnx",
+        }
     }
 
     fn is_available(&self, model_path: &str) -> bool {
-        crate::onnx_depth::is_available(model_path)
+        crate::onnx_depth::is_available(model_path, self.variant)
     }
 
     fn estimate(&self, req: &DepthEstimateRequest<'_>) -> Result<Vec<f32>, String> {
-        crate::onnx_depth::estimate(req.pixels, req.width, req.height, req.model_path)
+        crate::onnx_depth::estimate(req.pixels, req.width, req.height, req.model_path, self.variant)
     }
 }
 
@@ -136,14 +141,14 @@ impl DepthEstimator for BuiltinAutoDepthEstimator {
 }
 
 /// Resolve raw normalized depth `[0, 1]` (`1.0` = near, `0.0` = far).
-/// When `force_builtin` is false and the local ONNX runtime + model are available,
-/// runs Depth Anything V2 Small (falling back cleanly to the built-in multi-cue
-/// estimator if unavailable or if inference returns an error).
+/// When `variant` is `Some(v)` and the local ONNX runtime + model are available,
+/// runs the requested Depth Anything V2 model (falling back cleanly to the built-in
+/// multi-cue estimator if unavailable or if inference returns an error).
 pub fn estimate_depth(
     pixels: &[f32],
     width: usize,
     height: usize,
-    force_builtin: bool,
+    variant: Option<crate::onnx_depth::ModelVariant>,
     model_path: &str,
 ) -> Result<Vec<f32>, String> {
     let req = DepthEstimateRequest {
@@ -152,9 +157,12 @@ pub fn estimate_depth(
         height,
         model_path,
     };
-    if !force_builtin && OnnxDepthEstimator.is_available(model_path) {
-        if let Ok(d) = OnnxDepthEstimator.estimate(&req) {
-            return Ok(d);
+    if let Some(v) = variant {
+        let est = OnnxDepthEstimator { variant: v };
+        if est.is_available(model_path) {
+            if let Ok(d) = est.estimate(&req) {
+                return Ok(d);
+            }
         }
     }
     BuiltinAutoDepthEstimator.estimate(&req)
@@ -727,8 +735,8 @@ mod tests {
                 px[o + 3] = 1.0;
             }
         }
-        let d1 = estimate_depth(&px, w, h, true, "").unwrap();
-        let d2 = estimate_depth(&px, w, h, true, "").unwrap();
+        let d1 = estimate_depth(&px, w, h, None, "").unwrap();
+        let d2 = estimate_depth(&px, w, h, None, "").unwrap();
         assert_eq!(d1.len(), w * h);
         assert_eq!(d1, d2);
         let (mut mn, mut mx) = (f32::MAX, f32::MIN);

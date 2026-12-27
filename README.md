@@ -4,8 +4,9 @@
 
 ## 特性
 
-- **双深度后端**：
-  - **自动（优先 AI ONNX）**：自动发现并调用本地 `depth_anything_v2_small.onnx` 与常驻 `mos_depth_worker.py`（Depth Anything V2 Small，Apache-2.0）。
+- **三档深度后端**：
+  - **AI 平衡（Small · 较快）**：自动发现并调用本地 `depth_anything_v2_small.onnx`（~95 MB，速度与质量均衡）。
+  - **AI 增强（Base · 更精细）**：自动发现并调用本地 `depth_anything_v2_base.onnx`（~371 MB，参数量约 4×，边缘和层次更精细）。
   - **内置快速（无 AI）**：零依赖多线索单目深度估算回退。
 - **16 槽 LRU 帧缓存**：AI ONNX 与内置回退均带 LRU 缓存，连续视频帧启用时序去闪烁时自动复用相邻帧深度推理结果，避免重复推理。
 - **内置两阶段时序去闪烁**（基于 API 2 `input_at`）：
@@ -17,9 +18,9 @@
 
 ## 模型自动发现顺序
 
-当 `model_path` 留空时，按以下顺序查找 `depth_anything_v2_small.onnx`：
+当 `model_path` 留空时，按以下顺序查找对应模型文件（Small：`depth_anything_v2_small.onnx`，Base：`depth_anything_v2_base.onnx`；若仅安装其中一个则自动互为回退）：
 
-1. 环境变量 `MOS_DEPTH_MODEL`
+1. 环境变量 `MOS_DEPTH_MODEL` / `MOS_DEPTH_MODEL_BASE`
 2. `<helper_dir>/../models/` 与 `<helper_dir>/models/`
 3. `$EFFECTCRAFT_HELPER_STATE_DIR/models/`
 4. `EffectCraftData/models/`

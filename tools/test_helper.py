@@ -182,41 +182,42 @@ def main():
             assert recv(proc)["op"] == "pong"
 
             # Flat layout (15 f64s):
-            # 0: backend (0=AI, 1=builtin), 1: deflicker_enable, 2: mode (1=global+motion),
+            # 0: backend (0=AI Small, 1=AI Base, 2=builtin), 1: deflicker_enable, 2: mode (1=global+motion),
             # 3: window (2), 4: strength % (100), 5: motion_thresh (0.45), 6: edge_refine % (0),
             # 7: smooth (0), 8: far_clip (0), 9: near_clip (1), 10: gamma (1),
             # 11: invert (0), 12: output_mode (0=gray), 13: preserve_alpha (1), 14: mix % (100)
-            flat_ai_off = [0, 0, 1, 2, 100, 0.45, 0, 0, 0, 1, 1, 0, 0, 1, 100]
-            flat_ai_on = [0, 1, 1, 2, 100, 0.45, 0, 0, 0, 1, 1, 0, 0, 1, 100]
+            for label, backend_id in [("AI Small", 0), ("AI Base", 1)]:
+                flat_off = [backend_id, 0, 1, 2, 100, 0.45, 0, 0, 0, 1, 1, 0, 0, 1, 100]
+                flat_on = [backend_id, 1, 1, 2, 100, 0.45, 0, 0, 0, 1, 1, 0, 0, 1, 100]
 
-            t0 = time.monotonic()
-            ai_off_frames = []
-            for i in range(len(frames)):
-                out, n_req = render_with_mock_host(proc, tf, frames, i, w, h, flat_ai_off)
-                assert n_req == 0, f"expected 0 input_at when disabled, got {n_req}"
-                ok, mn, mx, mean, std = luma_stats(out)
-                assert ok and (mx - mn) > 0.1, (ok, mn, mx, mean, std)
-                ai_off_frames.append(out)
-            t1 = time.monotonic()
+                t0 = time.monotonic()
+                off_frames = []
+                for i in range(len(frames)):
+                    out, n_req = render_with_mock_host(proc, tf, frames, i, w, h, flat_off)
+                    assert n_req == 0, f"{label}: expected 0 input_at when disabled, got {n_req}"
+                    ok, mn, mx, mean, std = luma_stats(out)
+                    assert ok and (mx - mn) > 0.1, (label, ok, mn, mx, mean, std)
+                    off_frames.append(out)
+                t1 = time.monotonic()
 
-            ai_on_frames = []
-            req_counts = []
-            for i in range(len(frames)):
-                out, n_req = render_with_mock_host(proc, tf, frames, i, w, h, flat_ai_on)
-                req_counts.append(n_req)
-                ok, mn, mx, mean, std = luma_stats(out)
-                assert ok and (mx - mn) > 0.1, (ok, mn, mx, mean, std)
-                ai_on_frames.append(out)
-            t2 = time.monotonic()
+                on_frames = []
+                req_counts = []
+                for i in range(len(frames)):
+                    out, n_req = render_with_mock_host(proc, tf, frames, i, w, h, flat_on)
+                    req_counts.append(n_req)
+                    ok, mn, mx, mean, std = luma_stats(out)
+                    assert ok and (mx - mn) > 0.1, (label, ok, mn, mx, mean, std)
+                    on_frames.append(out)
+                t2 = time.monotonic()
 
-            tstd_off = temporal_std(ai_off_frames)
-            tstd_on = temporal_std(ai_on_frames)
-            print(
-                f"AI ONNX 5-frame test: off={t1-t0:.2f}s (tstd={tstd_off:.5f}), "
-                f"on={t2-t1:.2f}s (LRU warm, tstd={tstd_on:.5f}, input_at={req_counts})"
-            )
-            assert all(c > 0 for c in req_counts), req_counts
-            assert tstd_on < tstd_off, f"expected deflicker to reduce temporal jitter: off={tstd_off}, on={tstd_on}"
+                tstd_off = temporal_std(off_frames)
+                tstd_on = temporal_std(on_frames)
+                print(
+                    f"{label} 5-frame test: off={t1-t0:.2f}s (tstd={tstd_off:.5f}), "
+                    f"on={t2-t1:.2f}s (LRU warm, tstd={tstd_on:.5f}, input_at={req_counts})"
+                )
+                assert all(c > 0 for c in req_counts), req_counts
+                assert tstd_on < tstd_off, f"{label}: expected deflicker to reduce temporal jitter: off={tstd_off}, on={tstd_on}"
 
             # Turbo false-color check
             flat_turbo = [0, 0, 1, 2, 100, 0.45, 0, 0, 0, 1, 1, 0, 1, 1, 100]

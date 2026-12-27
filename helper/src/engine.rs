@@ -19,15 +19,25 @@ const SAMPLE_TARGET: usize = 32_768;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DepthBackend {
-    AutoAiPreferred = 0,
-    BuiltinFast = 1,
+    AiSmall = 0,
+    AiBase = 1,
+    BuiltinFast = 2,
 }
 
 impl DepthBackend {
     pub fn from_index(idx: i32) -> Self {
         match idx {
-            1 => Self::BuiltinFast,
-            _ => Self::AutoAiPreferred,
+            1 => Self::AiBase,
+            2 => Self::BuiltinFast,
+            _ => Self::AiSmall,
+        }
+    }
+
+    pub fn model_variant(self) -> Option<crate::onnx_depth::ModelVariant> {
+        match self {
+            Self::AiSmall => Some(crate::onnx_depth::ModelVariant::Small),
+            Self::AiBase => Some(crate::onnx_depth::ModelVariant::Base),
+            Self::BuiltinFast => None,
         }
     }
 }
@@ -95,7 +105,7 @@ pub struct Params {
 impl Default for Params {
     fn default() -> Self {
         Self {
-            backend: DepthBackend::AutoAiPreferred,
+            backend: DepthBackend::AiSmall,
             model_path: String::new(),
             deflicker_enable: true,
             deflicker_mode: DeflickerMode::GlobalAndMotionAdaptive,
@@ -496,11 +506,11 @@ pub fn render(
         return Ok(());
     }
 
-    let force_builtin = params.backend == DepthBackend::BuiltinFast;
+    let variant = params.backend.model_variant();
     let src_copy = pixels[..n_floats].to_vec();
 
     // Estimate raw depth for the current frame.
-    let cur_d = depth::estimate_depth(&src_copy, w, h, force_builtin, &params.model_path)?;
+    let cur_d = depth::estimate_depth(&src_copy, w, h, variant, &params.model_path)?;
     let raw_d = if params.output_mode == OutputMode::DeflickerDiff {
         Some(cur_d.clone())
     } else {
@@ -531,7 +541,7 @@ pub fn render(
                 &nb.pixels,
                 nb.meta.width,
                 nb.meta.height,
-                force_builtin,
+                variant,
                 &params.model_path,
             )?;
             let nb_d = align_depth_map(&cur_meta, &nb.meta, nb_raw);

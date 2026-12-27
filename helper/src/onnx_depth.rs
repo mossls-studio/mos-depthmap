@@ -14,10 +14,17 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::{Mutex, OnceLock};
 
 const MAGIC: &[u8; 4] = b"MDP1";
-const MODEL_FILENAME: &str = "depth_anything_v2_small.onnx";
+const MODEL_SMALL: &str = "depth_anything_v2_small.onnx";
+const MODEL_BASE: &str = "depth_anything_v2_base.onnx";
 const WORKER_FILENAME: &str = "mos_depth_worker.py";
 const MAX_INFER_SIDE: usize = 518;
 const LRU_CAPACITY: usize = 16;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModelVariant {
+    Small,
+    Base,
+}
 
 struct Worker {
     child: Child,
@@ -99,41 +106,51 @@ fn exe_dir() -> Option<PathBuf> {
     std::env::current_exe().ok()?.parent().map(Path::to_path_buf)
 }
 
-/// Resolve the ONNX model file path.
-/// - If `explicit` is non-empty, return it only when it exists on disk (no silent swap).
-/// - If `explicit` is empty, auto-discover `depth_anything_v2_small.onnx`.
-pub fn resolve_model_path(explicit: &str) -> Option<PathBuf> {
-    let trimmed = explicit.trim();
-    if !trimmed.is_empty() {
-        let p = PathBuf::from(trimmed);
-        return p.is_file().then_some(p);
-    }
+fn find_named_model(filename: &str, env_var: &str) -> Option<PathBuf> {
     let mut candidates = Vec::new();
-    if let Ok(env_p) = std::env::var("MOS_DEPTH_MODEL") {
+    if let Ok(env_p) = std::env::var(env_var) {
         if !env_p.trim().is_empty() {
             candidates.push(PathBuf::from(env_p.trim()));
         }
     }
     if let Some(dir) = exe_dir() {
-        candidates.push(dir.join("..").join("models").join(MODEL_FILENAME));
-        candidates.push(dir.join("models").join(MODEL_FILENAME));
+        candidates.push(dir.join("..").join("models").join(filename));
+        candidates.push(dir.join("models").join(filename));
     }
     if let Ok(st) = std::env::var("EFFECTCRAFT_HELPER_STATE_DIR") {
-        candidates.push(PathBuf::from(st).join("models").join(MODEL_FILENAME));
+        candidates.push(PathBuf::from(st).join("models").join(filename));
     }
     candidates.push(
         PathBuf::from(
             "/run/media/koggua/43B58C294509EAD9/ruanjian/EffectCraft/EffectCraftData/models",
         )
-        .join(MODEL_FILENAME),
+        .join(filename),
     );
     candidates.push(
         PathBuf::from(
             "/run/media/koggua/43B58C294509EAD9/mossls/mos/vfx/mos_光影重构/models",
         )
-        .join(MODEL_FILENAME),
+        .join(filename),
     );
     candidates.into_iter().find(|p| p.is_file())
+}
+
+/// Resolve the ONNX model file path for the requested variant.
+/// - If `explicit` is non-empty, return it only when it exists on disk (no silent swap).
+/// - If `explicit` is empty, auto-discover the requested variant and gracefully fall back
+///   to the other installed Depth Anything V2 model if only one is present.
+pub fn resolve_model_path(explicit: &str, variant: ModelVariant) -> Option<PathBuf> {
+    let trimmed = explicit.trim();
+    if !trimmed.is_empty() {
+        let p = PathBuf::from(trimmed);
+        return p.is_file().then_some(p);
+    }
+    match variant {
+        ModelVariant::Base => find_named_model(MODEL_BASE, "MOS_DEPTH_MODEL_BASE")
+            .or_else(|| find_named_model(MODEL_SMALL, "MOS_DEPTH_MODEL")),
+        ModelVariant::Small => find_named_model(MODEL_SMALL, "MOS_DEPTH_MODEL")
+            .or_else(|| find_named_model(MODEL_BASE, "MOS_DEPTH_MODEL_BASE")),
+    }
 }
 
 fn resolve_worker_script(model_path: &Path) -> Option<PathBuf> {
@@ -179,8 +196,8 @@ fn resolve_python() -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.is_file())
 }
 
-pub fn is_available(explicit_model_path: &str) -> bool {
-    let Some(model) = resolve_model_path(explicit_model_path) else {
+pub fn is_available(explicit_model_path: &str, variant: ModelVariant) -> bool {
+    let Some(model) = resolve_model_path(explicit_model_path, variant) else {
         return false;
     };
     resolve_worker_script(&model).is_some() && resolve_python().is_some()
@@ -380,14 +397,15 @@ fn call_worker(
     Ok((a, b, depth))
 }
 
-/// Estimate normalized depth `[0, 1]` (`1.0` = near, `0.0` = far) using Depth Anything V2 Small ONNX.
+/// Estimate normalized depth `[0, 1]` (`1.0` = near, `0.0` = far) using Depth Anything V2 ONNX.
 pub fn estimate(
     pixels: &[f32],
     width: usize,
     height: usize,
     explicit_model_path: &str,
+    variant: ModelVariant,
 ) -> Result<Vec<f32>, String> {
-    let model = resolve_model_path(explicit_model_path)
+    let model = resolve_model_path(explicit_model_path, variant)
         .ok_or_else(|| "depth ONNX model not found".to_owned())?;
     let n = width.checked_mul(height).ok_or("image dimensions overflow")?;
     if n == 0 {

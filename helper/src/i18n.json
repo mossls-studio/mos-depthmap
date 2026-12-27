@@ -8,8 +8,8 @@
     "en": "mos_depthmap"
   },
   "description": {
-    "zh": "独立 AI 单目深度图生成插件：优先使用内置 Depth Anything V2 Small (Apache-2.0) 并自带 LRU 帧缓存与两阶段时序去闪烁（全局均值/方差稳像 + 运动自适应双边融合 + 切镜保护），支持引导滤波边缘细化、黑白裁剪、伽马、反转及 Turbo 伪彩色输出。",
-    "en": "Standalone AI monocular depth map generator preferring Depth Anything V2 Small (Apache-2.0), featuring an LRU frame cache, two-stage temporal deflickering (global affine stabilization + motion-adaptive bilateral fusion + scene-cut guard), guided edge refinement, clip/gamma grading, invert, and Turbo false-color output."
+    "zh": "独立 AI 单目深度图生成插件：支持 Depth Anything V2 Small（平衡/较快）与 Base（增强/更精细）双模型 (Apache-2.0)，自带 LRU 帧缓存与两阶段时序去闪烁（全局均值/方差稳像 + 运动自适应双边融合 + 切镜保护），支持引导滤波边缘细化、黑白裁剪、伽马、反转及 Turbo 伪彩色输出。",
+    "en": "Standalone AI monocular depth map generator supporting both Depth Anything V2 Small (balanced/fast) and Base (enhanced/high quality) models (Apache-2.0), featuring an LRU frame cache, two-stage temporal deflickering (global affine stabilization + motion-adaptive bilateral fusion + scene-cut guard), guided edge refinement, clip/gamma grading, invert, and Turbo false-color output."
   },
   "groups": {
     "深度引擎": { "zh": "深度引擎", "en": "Depth Engine" },
@@ -21,8 +21,8 @@
     "backend": {
       "name": { "zh": "深度后端", "en": "Depth Backend" },
       "options": {
-        "zh": ["自动（优先 AI ONNX）", "内置快速（无 AI）"],
-        "en": ["Auto (Prefer AI ONNX)", "Built-in Fast (No AI)"]
+        "zh": ["AI 平衡（Small · 较快）", "AI 增强（Base · 更精细）", "内置快速（无 AI）"],
+        "en": ["AI Balanced (Small · Fast)", "AI Enhanced (Base · High Quality)", "Built-in Fast (No AI)"]
       }
     },
     "model_path": {
